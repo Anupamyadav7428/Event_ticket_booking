@@ -71,6 +71,15 @@ describe("Ticket booking API", () => {
     expect(Event.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
+  test("rejects a booking request with no body", async () => {
+    const response = await request(app)
+      .post("/api/events/event-123/book")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
+  });
+
   test("does not reserve seats when the event has insufficient availability", async () => {
     Event.findOneAndUpdate.mockResolvedValue(null);
     Event.findById.mockResolvedValue(futureEvent({ seatsAvailable: 1 }));
@@ -81,6 +90,19 @@ describe("Ticket booking API", () => {
       .send({ tickets: 2 });
 
     expect(response.status).toBe(409);
+    expect(Booking).not.toHaveBeenCalled();
+  });
+
+  test("returns not found when booking an event that does not exist", async () => {
+    Event.findOneAndUpdate.mockResolvedValue(null);
+    Event.findById.mockResolvedValue(null);
+
+    const response = await request(app)
+      .post("/api/events/event-123/book")
+      .set("Authorization", `Bearer ${userToken}`)
+      .send({ tickets: 1 });
+
+    expect(response.status).toBe(404);
     expect(Booking).not.toHaveBeenCalled();
   });
 
@@ -176,6 +198,34 @@ describe("Ticket booking API", () => {
     expect(Event.updateOne).not.toHaveBeenCalled();
   });
 
+  test("returns not found when cancelling a non-existent booking", async () => {
+    Booking.findById.mockResolvedValue(null);
+
+    const response = await request(app)
+      .post("/api/bookings/booking-123/cancel")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.status).toBe(404);
+    expect(Event.findById).not.toHaveBeenCalled();
+  });
+
+  test("does not restore seats when cancelling an already-cancelled booking", async () => {
+    Booking.findById.mockResolvedValue({
+      _id: "booking-123",
+      user: { toString: () => "user-1" },
+      event: "event-123",
+      tickets: 2,
+      status: "cancelled",
+    });
+
+    const response = await request(app)
+      .post("/api/bookings/booking-123/cancel")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.status).toBe(409);
+    expect(Event.updateOne).not.toHaveBeenCalled();
+  });
+
   test("does not allow cancellation after the event starts", async () => {
     Booking.findById.mockResolvedValue({
       _id: "booking-123",
@@ -222,6 +272,33 @@ describe("Ticket booking API", () => {
     );
   });
 
+  test("reverts cancellation when restoring seats fails", async () => {
+    Booking.findById.mockResolvedValue({
+      _id: "booking-123",
+      user: { toString: () => "user-1" },
+      event: "event-123",
+      tickets: 2,
+      status: "confirmed",
+    });
+    Event.findById.mockResolvedValue(futureEvent());
+    Booking.findOneAndUpdate
+      .mockResolvedValueOnce({ _id: "booking-123", status: "cancelled" })
+      .mockResolvedValueOnce({ _id: "booking-123", status: "confirmed" });
+    Event.updateOne.mockRejectedValue(new Error("seat restoration failed"));
+
+    const response = await request(app)
+      .post("/api/bookings/booking-123/cancel")
+      .set("Authorization", `Bearer ${userToken}`);
+
+    expect(response.status).toBe(500);
+    expect(Booking.findOneAndUpdate).toHaveBeenNthCalledWith(
+      2,
+      { _id: "booking-123", user: "user-1", status: "cancelled" },
+      { $set: { status: "confirmed", cancelledAt: null } },
+      { new: true }
+    );
+  });
+
   test("prevents regular users from adding seats", async () => {
     const response = await request(app)
       .post("/api/events/event-123/add-seats")
@@ -248,6 +325,17 @@ describe("Ticket booking API", () => {
       { $inc: { seatsAvailable: 5 } },
       { new: true, runValidators: true }
     );
+  });
+
+  test("returns not found when adding seats to a non-existent event", async () => {
+    Event.findByIdAndUpdate = jest.fn().mockResolvedValue(null);
+
+    const response = await request(app)
+      .post("/api/events/event-123/add-seats")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ seats: 5 });
+
+    expect(response.status).toBe(404);
   });
 
   test("rejects non-positive or fractional seat additions", async () => {

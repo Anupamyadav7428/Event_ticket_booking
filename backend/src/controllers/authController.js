@@ -3,7 +3,7 @@ const User = require("../models/User");
 const createAuthToken = require("../utils/createAuthToken");
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const BCRYPT_MAX_PASSWORD_LENGTH = 72;
+const BCRYPT_MAX_PASSWORD_BYTES = 72;
 
 function publicUser(user) {
   return {
@@ -20,17 +20,17 @@ async function register(req, res, next) {
     const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
     const password = typeof req.body.password === "string" ? req.body.password : "";
 
-    if (name.length < 2 || name.length > 80 || !EMAIL_PATTERN.test(email)) {
+    if (name.length < 2 || name.length > 80 || email.length > 254 || !EMAIL_PATTERN.test(email)) {
       return res.status(400).json({
         success: false,
         message: "Provide a valid name and email address.",
       });
     }
 
-    if (password.length < 8 || password.length > BCRYPT_MAX_PASSWORD_LENGTH) {
+    if (password.length < 8 || Buffer.byteLength(password, "utf8") > BCRYPT_MAX_PASSWORD_BYTES) {
       return res.status(400).json({
         success: false,
-        message: "Password must contain between 8 and 72 characters.",
+        message: "Password must contain at least 8 characters and no more than 72 UTF-8 bytes.",
       });
     }
 
@@ -75,7 +75,8 @@ async function login(req, res, next) {
     const email = typeof req.body.email === "string" ? req.body.email.trim().toLowerCase() : "";
     const password = typeof req.body.password === "string" ? req.body.password : "";
 
-    if (!EMAIL_PATTERN.test(email) || !password) {
+    if (!EMAIL_PATTERN.test(email) || email.length > 254 || !password ||
+        Buffer.byteLength(password, "utf8") > BCRYPT_MAX_PASSWORD_BYTES) {
       return res.status(400).json({
         success: false,
         message: "A valid email and password are required.",

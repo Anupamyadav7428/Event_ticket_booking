@@ -12,15 +12,24 @@ async function authenticate(req, res, next) {
     });
   }
 
+  let payload;
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    if (!payload.sub) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid or expired authentication token.",
-      });
-    }
+    payload = jwt.verify(token, process.env.JWT_SECRET);
+  } catch (_error) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired authentication token.",
+    });
+  }
 
+  if (!payload || typeof payload !== "object" || !payload.sub) {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired authentication token.",
+    });
+  }
+
+  try {
     const user = await User.findById(payload.sub);
     if (!user) {
       return res.status(401).json({
@@ -31,11 +40,8 @@ async function authenticate(req, res, next) {
 
     req.user = user;
     return next();
-  } catch (_error) {
-    return res.status(401).json({
-      success: false,
-      message: "Invalid or expired authentication token.",
-    });
+  } catch (error) {
+    return next(error);
   }
 }
 
