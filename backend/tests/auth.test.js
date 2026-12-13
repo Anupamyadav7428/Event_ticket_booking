@@ -5,6 +5,7 @@ const jwt = require("jsonwebtoken");
 jest.mock("../src/models/User", () =>
   jest.fn().mockImplementation(function UserDocument(data) {
     Object.assign(this, data);
+    this._id = "created-user-id";
     this.save = jest.fn().mockResolvedValue(this);
   })
 );
@@ -135,9 +136,9 @@ describe("Authentication API", () => {
 
     test("returns the authenticated user's safe profile", async () => {
       const token = jwt.sign(
-        { sub: "user-123", role: "user" },
+        { role: "user" },
         process.env.JWT_SECRET,
-        { expiresIn: "1d" }
+        { subject: "user-123", expiresIn: "1d" }
       );
       User.findById = jest.fn().mockResolvedValue({
         _id: "user-123",

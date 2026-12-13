@@ -29,7 +29,7 @@ A MERN-based event ticket booking application built for the Incubyte TDD assessm
    - macOS/Linux: `cp .env.example .env`
    - Windows PowerShell: `Copy-Item .env.example .env`
 
-4. Update `MONGO_URI` in `.env` if you use MongoDB Atlas or a non-default local database.
+4. Update `MONGO_URI` and replace `JWT_SECRET` with a unique random value of at least 32 characters.
 
 5. Start the development server:
 
@@ -52,8 +52,26 @@ GET http://localhost:5000/api/health
 | `npm test` | Run backend tests |
 | `npm run test:coverage` | Run tests with coverage |
 
+## Authentication API
+
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | Public | Create a user account |
+| POST | `/api/auth/login` | Public | Authenticate and receive a JWT |
+| GET | `/api/auth/me` | Bearer token | Return the authenticated user's profile |
+
+Registration accepts `name`, `email`, and `password`. New registrations always receive the `user` role; administrator accounts must be provisioned through a trusted administrative process. Passwords are hashed with bcrypt before being stored. Send the returned token on protected requests using `Authorization: Bearer <token>`.
+
+### Environment variables
+
+- `MONGO_URI`: MongoDB connection string.
+- `JWT_SECRET`: unique secret with at least 32 characters.
+- `JWT_EXPIRES_IN`: token lifetime (defaults to `1d`).
+- `CLIENT_URL`: allowed frontend origin.
+- `PORT`: API port (defaults to `5000`).
+
 ## My AI Usage
 
 - **Tool used:** ChatGPT.
-- **How it was used:** Assisted with the initial backend foundation, MongoDB connection setup, environment validation, and the API health-check test.
-- **Reflection:** AI assistance accelerated the initial setup. The implementation and its behavior should still be reviewed and understood before submission. Update this reflection with your own experience as you continue the assessment.
+- **How it was used:** ChatGPT assisted with the initial backend foundation, MongoDB connection setup, environment validation, authentication test cases, and the registration/login implementation. The tests were committed before the authentication implementation to preserve the requested TDD sequence.
+- **Reflection:** AI assistance helped accelerate setup and explore implementation details. I am responsible for reviewing, testing, and understanding the code, including the security decisions, before submission. I will update this section with my own observations as I continue the assessment.
