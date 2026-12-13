@@ -1,29 +1,52 @@
-import {useCallback,useEffect,useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {ArrowRight,CalendarDays,Compass,Filter,LogOut,MapPin,Menu,Minus,Plus,Search,ShieldCheck,Ticket,TicketCheck,X,Zap} from "lucide-react";
-import {apiRequest,buildEventQuery} from "./api/client";
+import {useAuth} from "./contexts/AuthContext";
+import {useEvents} from "./contexts/EventContext";
+import {useBookings} from "./contexts/BookingContext";
 import {filterEvents,formatCurrency,formatEventDate,getEventState,isEventBookable} from "./utils/eventUtils";
 const CATS=["concert","conference","sports","theatre","other"],EMPTY={eventCode:"",name:"",venue:"",category:"concert",date:"",ticketPrice:"",seatsAvailable:""};
 const ART=["from-cyan-500/30 via-blue-600/20 to-indigo-900/60","from-fuchsia-500/25 via-violet-600/25 to-slate-900/70","from-orange-500/25 via-rose-600/20 to-slate-900/70","from-emerald-500/25 via-teal-600/20 to-slate-900/70"];
 export default function App(){
-const [token,setToken]=useState(()=>localStorage.getItem("event-ticket-token")||""),[user,setUser]=useState(null),[mode,setMode]=useState("login"),[page,setPage]=useState("events");
-const [events,setEvents]=useState([]),[bookings,setBookings]=useState([]),[filters,setFilters]=useState({query:"",category:"all",startDate:"",endDate:"",minPrice:"",maxPrice:""}),[counts,setCounts]=useState({});
+const {token,user,isInitializing,login,register,logout}=useAuth();
+const {events,setEvents,fetchEvents,createEvent,updateEvent,deleteEvent,addSeats:addEventSeats}=useEvents();
+const {bookings,setBookings,fetchBookings,bookTickets,cancelBooking}=useBookings();
+const [mode,setMode]=useState("login"),[page,setPage]=useState("events");
+const [filters,setFilters]=useState({query:"",category:"all",startDate:"",endDate:"",minPrice:"",maxPrice:""}),[counts,setCounts]=useState({});
 const [auth,setAuth]=useState({name:"",email:"",password:""}),[form,setForm]=useState(EMPTY),[editing,setEditing]=useState(""),[seats,setSeats]=useState({});
 const [busy,setBusy]=useState(""),[loading,setLoading]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState(""),[mobile,setMobile]=useState(false);
 const admin=user&&user.role==="admin",visible=useMemo(()=>filterEvents(events,filters),[events,filters]);
-const loadEvents=useCallback(async(t=token)=>{if(t){const r=await apiRequest(buildEventQuery(filters),{token:t});setEvents(r.events||[]);}},[filters,token]);
-const loadBookings=useCallback(async(t=token)=>{if(t){const r=await apiRequest("/bookings/me",{token:t});setBookings(r.bookings||[]);}},[token]);
-const refresh=useCallback(async(t=token)=>{setLoading(true);try{await Promise.all([loadEvents(t),loadBookings(t)]);}catch(e){setError(e.message);}finally{setLoading(false);}},[loadEvents,loadBookings,token]);
-useEffect(()=>{if(!token){setUser(null);return;}let alive=true;apiRequest("/auth/me",{token}).then(r=>{if(alive)setUser(r.user);}).catch(()=>{localStorage.removeItem("event-ticket-token");if(alive){setToken("");setUser(null);}});return()=>{alive=false;};},[token]);
-useEffect(()=>{if(user)refresh(token);},[user,token,refresh]);
-useEffect(()=>{if(!user)return;const id=setTimeout(()=>loadEvents(token).catch(e=>setError(e.message)),250);return()=>clearTimeout(id);},[filters,user,token,loadEvents]);
-async function authSubmit(e){e.preventDefault();setBusy("auth");setError("");try{const r=await apiRequest(mode==="login"?"/auth/login":"/auth/register",{method:"POST",body:mode==="login"?{email:auth.email,password:auth.password}:auth});localStorage.setItem("event-ticket-token",r.token);setToken(r.token);setUser(r.user);setPage("events");setNotice("Welcome to gather.");}catch(e){setError(e.message);}finally{setBusy("");}}
-function signOut(){localStorage.removeItem("event-ticket-token");setToken("");setUser(null);setEvents([]);setBookings([]);setPage("events");}
-async function book(ev){const n=Number(counts[ev._id]||1);if(!Number.isInteger(n)||n<1||n>ev.seatsAvailable){setError("Choose a valid ticket quantity.");return;}setBusy(ev._id);try{await apiRequest("/events/"+ev._id+"/book",{token,method:"POST",body:{tickets:n}});setNotice("Tickets booked successfully.");await refresh(token);}catch(e){setError(e.message);}finally{setBusy("");}}
-async function cancel(b){setBusy(b._id);try{await apiRequest("/bookings/"+b._id+"/cancel",{token,method:"POST"});setNotice("Booking cancelled and seats restored.");await refresh(token);}catch(e){setError(e.message);}finally{setBusy("");}}
+async function refresh() {
+  setLoading(true);
+  try {
+    await Promise.all([fetchEvents(filters), fetchBookings()]);
+  } catch (e) {
+    setError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+useEffect(() => {
+  if (!user) {
+    setEvents([]);
+    setBookings([]);
+    return;
+  }
+  refresh();
+}, [user, token]);
+useEffect(() => {
+  if (!user) return;
+  const id = setTimeout(() => fetchEvents(filters).catch(e => setError(e.message)), 250);
+  return () => clearTimeout(id);
+}, [filters, user, token]);
+async function authSubmit(e){e.preventDefault();setBusy("auth");setError("");try{const credentials=mode==="login"?{email:auth.email,password:auth.password}:auth;if(mode==="login")await login(credentials);else await register(credentials);setPage("events");setNotice("Welcome to gather.");}catch(e){setError(e.message);}finally{setBusy("");}}
+function signOut(){logout();setEvents([]);setBookings([]);setPage("events");}
+async function book(ev){const n=Number(counts[ev._id]||1);if(!Number.isInteger(n)||n<1||n>ev.seatsAvailable){setError("Choose a valid ticket quantity.");return;}setBusy(ev._id);try{await bookTickets(ev._id,n);setNotice("Tickets booked successfully.");await refresh();}catch(e){setError(e.message);}finally{setBusy("");}}
+async function cancel(b){setBusy(b._id);try{await cancelBooking(b._id);setNotice("Booking cancelled and seats restored.");await refresh();}catch(e){setError(e.message);}finally{setBusy("");}}
 function edit(ev){setEditing(ev._id);setForm({...ev,date:new Date(ev.date).toISOString().slice(0,16),ticketPrice:String(ev.ticketPrice),seatsAvailable:String(ev.seatsAvailable)});setPage("admin");}
-async function save(e){e.preventDefault();setBusy("event");try{await apiRequest(editing?"/events/"+editing:"/events",{token,method:editing?"PUT":"POST",body:{...form,date:new Date(form.date).toISOString(),ticketPrice:Number(form.ticketPrice),seatsAvailable:Number(form.seatsAvailable)}});setNotice(editing?"Event updated.":"Event created.");setForm(EMPTY);setEditing("");await refresh(token);}catch(e){setError(e.message);}finally{setBusy("");}}
-async function remove(ev){if(!confirm("Delete "+ev.name+"?"))return;setBusy(ev._id);try{await apiRequest("/events/"+ev._id,{token,method:"DELETE"});setNotice("Event deleted.");await refresh(token);}catch(e){setError(e.message);}finally{setBusy("");}}
-async function addSeats(ev){const n=Number(seats[ev._id]);if(!Number.isInteger(n)||n<1){setError("Enter a positive whole number.");return;}setBusy("seat"+ev._id);try{await apiRequest("/events/"+ev._id+"/add-seats",{token,method:"POST",body:{seats:n}});setNotice("Seats added.");setSeats(s=>({...s,[ev._id]:""}));await refresh(token);}catch(e){setError(e.message);}finally{setBusy("");}}
+async function save(e){e.preventDefault();setBusy("event");try{const payload={...form,date:new Date(form.date).toISOString(),ticketPrice:Number(form.ticketPrice),seatsAvailable:Number(form.seatsAvailable)};if(editing)await updateEvent(editing,payload);else await createEvent(payload);setNotice(editing?"Event updated.":"Event created.");setForm(EMPTY);setEditing("");await refresh();}catch(e){setError(e.message);}finally{setBusy("");}}
+async function remove(ev){if(!confirm("Delete "+ev.name+"?"))return;setBusy(ev._id);try{await deleteEvent(ev._id);setNotice("Event deleted.");await refresh();}catch(e){setError(e.message);}finally{setBusy("");}}
+async function addSeats(ev){const n=Number(seats[ev._id]);if(!Number.isInteger(n)||n<1){setError("Enter a positive whole number.");return;}setBusy("seat"+ev._id);try{await addEventSeats(ev._id,n);setNotice("Seats added.");setSeats(s=>({...s,[ev._id]:""}));await refresh();}catch(e){setError(e.message);}finally{setBusy("");}}
+if(isInitializing)return <div className="grid min-h-screen place-items-center text-sm text-slate-400">Restoring your session…</div>;
 if(!user)return <Auth mode={mode} setMode={setMode} form={auth} setForm={setAuth} submit={authSubmit} busy={busy==="auth"} error={error}/>;
 return <div className="min-h-screen bg-[#080d18] text-slate-100"><div className="ambient ambient-one"/><div className="ambient ambient-two"/>
 <header className="sticky top-0 z-40 border-b border-white/[.07] bg-[#080d18]/85 backdrop-blur-2xl"><div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 lg:px-8"><button className="flex items-center gap-3" onClick={()=>setPage("events")}><Brand/><span><b className="block text-sm">gather<span className="text-cyan-300">.</span></b><small className="text-[9px] uppercase tracking-[.25em] text-slate-500">find your moment</small></span></button>

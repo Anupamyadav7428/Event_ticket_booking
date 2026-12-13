@@ -172,6 +172,44 @@ Open the local URL printed by Vite (normally `http://localhost:5173`).
 - Review personal bookings and cancel eligible confirmed bookings.
 - Admin users can create, edit, and delete events, and add seats to existing events.
 
+
+### Frontend context architecture
+
+Shared API state is managed with React Context so page components can consume data through hooks without prop drilling:
+
+```text
+src/
+├── contexts/
+│   ├── AuthContext.jsx       # session, login, registration, logout
+│   ├── EventContext.jsx      # event list and admin event operations
+│   └── BookingContext.jsx    # booking list, create booking, cancellation
+├── api/
+│   └── client.js             # shared fetch client and query builder
+└── App.jsx
+```
+
+The providers are composed in `src/main.jsx` in this order: `AuthProvider` → `EventProvider` → `BookingProvider`. The event and booking providers read the current access token from `AuthContext`.
+
+Use the hooks inside components:
+
+```jsx
+import { useAuth } from "./contexts/AuthContext";
+import { useEvents } from "./contexts/EventContext";
+import { useBookings } from "./contexts/BookingContext";
+
+function Example() {
+  const { user, login, logout } = useAuth();
+  const { events, fetchEvents } = useEvents();
+  const { bookings, fetchBookings, bookTickets } = useBookings();
+
+  // Call fetchEvents(filters), fetchBookings(), or bookTickets(eventId, tickets)
+  // from effects or event handlers as appropriate.
+  return null;
+}
+```
+
+Each hook throws a clear error if used outside its matching provider. Keep API requests in the contexts or shared API client rather than duplicating fetch logic in page components.
+
 ## My AI Usage
 
 - **Tool used:** ChatGPT.
