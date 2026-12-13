@@ -2,13 +2,16 @@ const request = require("supertest");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
-jest.mock("../src/models/User", () =>
-  jest.fn().mockImplementation(function UserDocument(data) {
+jest.mock("../src/models/User", () => {
+  const MockUser = jest.fn().mockImplementation(function UserDocument(data) {
     Object.assign(this, data);
     this._id = "created-user-id";
     this.save = jest.fn().mockResolvedValue(this);
-  })
-);
+  });
+  MockUser.findOne = jest.fn();
+  MockUser.findById = jest.fn();
+  return MockUser;
+});
 
 const User = require("../src/models/User");
 const app = require("../src/app");
@@ -140,7 +143,7 @@ describe("Authentication API", () => {
         process.env.JWT_SECRET,
         { subject: "user-123", expiresIn: "1d" }
       );
-      User.findById = jest.fn().mockResolvedValue({
+      User.findById.mockResolvedValue({
         _id: "user-123",
         name: "Taylor User",
         email: "taylor@example.com",
