@@ -62,7 +62,28 @@ GET http://localhost:5000/api/health
 
 Registration accepts `name`, `email`, and `password`. New registrations always receive the `user` role; administrator accounts must be provisioned through a trusted administrative process. Passwords are hashed with bcrypt before being stored. Send the returned token on protected requests using `Authorization: Bearer <token>`.
 
-### Environment variables
+## Events API
+
+All event endpoints require `Authorization: Bearer <token>`. Creating, updating, and deleting events is restricted to administrators.
+
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | `/api/events` | Authenticated | List upcoming events |
+| GET | `/api/events/search` | Authenticated | Search by text, category, date range, and price range |
+| POST | `/api/events` | Admin | Create an event |
+| PUT | `/api/events/:id` | Admin | Update an event |
+| DELETE | `/api/events/:id` | Admin | Delete an event |
+
+Event creation requires `eventCode`, `name`, `venue`, `category`, `date`, `ticketPrice`, and `seatsAvailable`. Event codes are stored in uppercase and must be unique. Supported categories are `concert`, `conference`, `sports`, `theatre`, and `other`.
+
+Search query parameters:
+
+- `q`: text matched against event name, venue, or category.
+- `category`: exact category.
+- `startDate` and `endDate`: inclusive date range.
+- `minPrice` and `maxPrice`: inclusive ticket-price range.
+
+## Environment variables
 
 - `MONGO_URI`: MongoDB connection string.
 - `JWT_SECRET`: unique secret with at least 32 characters.
@@ -73,5 +94,5 @@ Registration accepts `name`, `email`, and `password`. New registrations always r
 ## My AI Usage
 
 - **Tool used:** ChatGPT.
-- **How it was used:** ChatGPT assisted with the initial backend foundation, MongoDB connection setup, environment validation, authentication test cases, and the registration/login implementation. The tests were committed before the authentication implementation to preserve the requested TDD sequence.
-- **Reflection:** AI assistance helped accelerate setup and explore implementation details. I am responsible for reviewing, testing, and understanding the code, including the security decisions, before submission. I will update this section with my own observations as I continue the assessment.
+- **How it was used:** ChatGPT assisted with the initial backend foundation, MongoDB connection setup, environment validation, authentication test cases and implementation, and event API test cases and implementation. Tests were committed before their corresponding feature implementations to preserve the requested TDD sequence.
+- **Reflection:** AI assistance helped accelerate setup and explore implementation details. I am responsible for reviewing, testing, and understanding the code, including the security and business-rule decisions, before submission. I will update this section with my own observations as I continue the assessment.
