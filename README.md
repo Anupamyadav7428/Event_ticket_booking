@@ -83,6 +83,31 @@ Search query parameters:
 - `startDate` and `endDate`: inclusive date range.
 - `minPrice` and `maxPrice`: inclusive ticket-price range.
 
+## Ticket Booking API
+
+All booking endpoints require a valid bearer token. A booking records the user, event, ticket count, ticket price at booking time, total price, booking timestamp, and status.
+
+| Method | Endpoint | Access | Purpose |
+| --- | --- | --- | --- |
+| POST | `/api/events/:id/book` | Authenticated | Reserve tickets for an upcoming event |
+| GET | `/api/bookings/me` | Authenticated | List the current user's bookings |
+| POST | `/api/bookings/:id/cancel` | Booking owner | Cancel a confirmed booking before the event starts |
+| POST | `/api/events/:id/add-seats` | Admin | Increase an event's available seat count |
+
+Booking request example:
+
+```json
+{ "tickets": 2 }
+```
+
+Seat addition request example:
+
+```json
+{ "seats": 50 }
+```
+
+The ticket and seat counts must be positive whole numbers. Booking uses a conditional atomic seat decrement to prevent concurrent requests from overselling an event. If booking persistence fails after reserving seats, the seat count is compensated. Cancellation checks booking ownership and event start time, then conditionally changes the booking from `confirmed` to `cancelled` before restoring the seats, preventing a repeated cancellation from restoring seats twice. The total price and ticket price are retained as a booking-time snapshot even if an event's price changes later.
+
 ## Environment variables
 
 - `MONGO_URI`: MongoDB connection string.
@@ -94,5 +119,5 @@ Search query parameters:
 ## My AI Usage
 
 - **Tool used:** ChatGPT.
-- **How it was used:** ChatGPT assisted with the initial backend foundation, MongoDB connection setup, environment validation, authentication test cases and implementation, and event API test cases and implementation. Tests were committed before their corresponding feature implementations to preserve the requested TDD sequence.
+- **How it was used:** ChatGPT assisted with the initial backend foundation, MongoDB connection setup, environment validation, authentication test cases and implementation, event API test cases and implementation, and ticket booking/cancellation test cases and implementation. Tests were committed before their corresponding feature implementations to preserve the requested TDD sequence.
 - **Reflection:** AI assistance helped accelerate setup and explore implementation details. I am responsible for reviewing, testing, and understanding the code, including the security and business-rule decisions, before submission. I will update this section with my own observations as I continue the assessment.
