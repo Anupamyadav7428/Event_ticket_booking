@@ -196,7 +196,7 @@ Open the local URL printed by Vite, normally **http://localhost:5173**.
 
 ### 4. Administrator access
 
-Public registration creates a standard `user) account; users cannot grant themselves administrator privileges. Admin-only event management and seat-management actions require an account whose role has been provisioned as `admin` through a trusted administrative process. Do not expose an admin-creation endpoint or commit administrator credentials for assessment convenience.
+Public registration creates a standard `user` account; users cannot grant themselves administrator privileges. Admin-only event management and seat-management actions require an account whose role has been provisioned as `admin` through a trusted administrative process. Do not expose an admin-creation endpoint or commit administrator credentials for assessment convenience.
 
 > **Assessment setup note:** Before demonstrating the admin workflows, arrange for an administrator account to be provisioned in the local assessment database through a trusted process.
 
