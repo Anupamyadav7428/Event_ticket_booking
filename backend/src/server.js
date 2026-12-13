@@ -1,8 +1,8 @@
+const config = require("./config/env");
 const mongoose = require("mongoose");
 
 const app = require("./app");
 const connectDB = require("./config/db");
-const config = require("./config/env");
 
 async function startServer() {
   await connectDB(config.mongoUri);
