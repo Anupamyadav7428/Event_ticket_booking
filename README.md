@@ -32,7 +32,7 @@ The application has two roles:
 
 ### Event discovery and management
 - Browse upcoming events.
-- Search events by name, venue, or category.
+- Search events by name, venue, category, or event code.
 - Filter by category, date range, and ticket-price range.
 - Admins can create, edit, and delete events.
 - Admins can add seats to an existing event.
@@ -91,7 +91,7 @@ Providers are composed in `frontend/src/main.jsx` in this order: `AuthProvider` 
 
 Install the following before starting:
 
-- **Node.js 20 or later** and npm.
+- **Node.js 20.19 or later** and npm (required by the current Mongoose release).
 - **MongoDB Community Server** running locally, or a MongoDB Atlas database.
 - **Git** to clone the repository.
 
@@ -256,7 +256,7 @@ Search endpoint query parameters:
 
 | Parameter | Description |
 | --- | --- |
-| `q` | Text search across event name, venue, or category |
+| `q` | Text search across event name, venue, category, or event code |
 | `category` | Exact event category |
 | `startDate`, `endDate` | Inclusive date range |
 | `minPrice`, `maxPrice` | Inclusive ticket-price range |
@@ -294,6 +294,7 @@ Add seats to an event with:
 - Only the user who made a booking can cancel it.
 - A booking can only be cancelled before its event starts and cannot be cancelled more than once.
 - Cancelling a booking restores its tickets to the event's available seat count.
+- Events with existing bookings cannot be deleted, preserving booking history and event references.
 - Booking uses a conditional atomic seat decrement to help prevent concurrent requests from overselling an event.
 
 ## Testing

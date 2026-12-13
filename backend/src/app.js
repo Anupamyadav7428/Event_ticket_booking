@@ -42,10 +42,14 @@ app.use((_req, res) => {
 app.use((error, _req, res, _next) => {
   console.error(error);
 
-  res.status(error.statusCode || 500).json({
+  const isCastError = error.name === "CastError";
+  const statusCode = error.statusCode || error.status || (isCastError ? 400 : 500);
+
+  res.status(statusCode).json({
     success: false,
-    message:
-      process.env.NODE_ENV === "production"
+    message: isCastError
+      ? "Invalid resource identifier."
+      : statusCode >= 500 && process.env.NODE_ENV === "production"
         ? "An unexpected error occurred."
         : error.message,
   });

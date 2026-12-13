@@ -4,4 +4,14 @@ export async function apiRequest(path,{token,method="GET",body,signal}={}){
  const response=await fetch(`${API_URL}${path}`,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal});
  const payload=await response.json().catch(()=>({}));if(!response.ok){const error=new Error(payload.message||"Something went wrong. Please try again.");error.status=response.status;error.details=payload.errors||[];throw error;}return payload;
 }
-export function buildEventQuery(f){const p=new URLSearchParams();if(f.query?.trim())p.set("q",f.query.trim());if(f.category&&f.category!=="all")p.set("category",f.category);if(f.startDate)p.set("startDate",f.startDate);if(f.endDate)p.set("endDate",f.endDate);if(f.minPrice!=="")p.set("minPrice",f.minPrice);if(f.maxPrice!=="")p.set("maxPrice",f.maxPrice);const q=p.toString();return q?`/events/search?${q}`:"/events";}
+export function buildEventQuery(filters = {}) {
+ const params = new URLSearchParams();
+ if (filters.query?.trim()) params.set("q", filters.query.trim());
+ if (filters.category && filters.category !== "all") params.set("category", filters.category);
+ if (filters.startDate) params.set("startDate", filters.startDate);
+ if (filters.endDate) params.set("endDate", filters.endDate);
+ if (filters.minPrice !== undefined && filters.minPrice !== "") params.set("minPrice", filters.minPrice);
+ if (filters.maxPrice !== undefined && filters.maxPrice !== "") params.set("maxPrice", filters.maxPrice);
+ const query = params.toString();
+ return query ? `/events/search?${query}` : "/events";
+}

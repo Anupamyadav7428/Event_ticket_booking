@@ -28,7 +28,14 @@ jest.mock("../src/models/Event", () => {
   return MockEvent;
 });
 
+jest.mock("../src/models/Booking", () => {
+  const MockBooking = jest.fn();
+  MockBooking.findOne = jest.fn();
+  return MockBooking;
+});
+
 const Event = require("../src/models/Event");
+const Booking = require("../src/models/Booking");
 const app = require("../src/app");
 
 const secret = "test-secret-that-is-long-enough-for-tests";
@@ -49,6 +56,7 @@ describe("Events API", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.JWT_SECRET = secret;
+    Booking.findOne.mockResolvedValue(null);
   });
 
   test("requires authentication to list events", async () => {
@@ -119,6 +127,26 @@ describe("Events API", () => {
     expect(Event.findOne).not.toHaveBeenCalled();
   });
 
+  test("rejects an event name longer than the model limit", async () => {
+    Event.findOne.mockResolvedValue(null);
+    const response = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`)
+      .send({ ...eventPayload(), name: "x".repeat(121) });
+
+    expect(response.status).toBe(400);
+    expect(Event.findOne).not.toHaveBeenCalled();
+  });
+
+  test("rejects event creation when the request body is missing", async () => {
+    const response = await request(app)
+      .post("/api/events")
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.success).toBe(false);
+  });
+
   test("searches events by text, category, date range, and price range", async () => {
     Event.find.mockReturnValue({ sort: jest.fn().mockResolvedValue([]) });
 
@@ -136,7 +164,8 @@ describe("Events API", () => {
 
     expect(response.status).toBe(200);
     const query = Event.find.mock.calls[0][0];
-    expect(query.$or).toHaveLength(3);
+    expect(query.$or).toHaveLength(4);
+    expect(query.$or[3].eventCode).toEqual(expect.any(RegExp));
     expect(query.category).toBe("conference");
     expect(query.date.$gte).toBeInstanceOf(Date);
     expect(query.date.$lte).toBeInstanceOf(Date);
@@ -163,6 +192,8 @@ describe("Events API", () => {
   });
 
   test("allows admins to delete an event", async () => {
+    Event.findById.mockResolvedValue({ _id: "event-123" });
+    Booking.findOne.mockResolvedValue(null);
     Event.findByIdAndDelete.mockResolvedValue({ _id: "event-123" });
 
     const response = await request(app)
@@ -171,5 +202,46 @@ describe("Events API", () => {
 
     expect(response.status).toBe(200);
     expect(response.body.success).toBe(true);
+    expect(Booking.findOne).toHaveBeenCalledWith({ event: "event-123" });
+    expect(Event.findByIdAndDelete).toHaveBeenCalledWith("event-123");
+  });
+
+  test("prevents deleting an event referenced by a booking", async () => {
+    Event.findById.mockResolvedValue({ _id: "event-123" });
+    Booking.findOne.mockResolvedValue({ _id: "booking-123" });
+
+    const response = await request(app)
+      .delete("/api/events/event-123")
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(409);
+    expect(Event.findByIdAndDelete).not.toHaveBeenCalled();
+  });
+
+  test("reports a missing event if it disappears before deletion completes", async () => {
+    Event.findById.mockResolvedValue({ _id: "event-123" });
+    Booking.findOne.mockResolvedValue(null);
+    Event.findByIdAndDelete.mockResolvedValue(null);
+
+    const response = await request(app)
+      .delete("/api/events/event-123")
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(404);
+  });
+
+  test("returns a client error for an invalid event id", async () => {
+    const castError = new Error("Cast to ObjectId failed");
+    castError.name = "CastError";
+    Event.findById.mockResolvedValue({ _id: "event-123" });
+    Booking.findOne.mockResolvedValue(null);
+    Event.findByIdAndDelete.mockRejectedValue(castError);
+
+    const response = await request(app)
+      .delete("/api/events/not-an-object-id")
+      .set("Authorization", `Bearer ${adminToken}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toBe("Invalid resource identifier.");
   });
 });

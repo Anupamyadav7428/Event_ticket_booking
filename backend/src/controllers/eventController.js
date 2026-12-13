@@ -1,4 +1,5 @@
 const Event = require("../models/Event");
+const Booking = require("../models/Booking");
 
 const ALLOWED_CATEGORIES = new Set(["concert", "conference", "sports", "theatre", "other"]);
 const EDITABLE_FIELDS = ["eventCode", "name", "venue", "category", "date", "ticketPrice", "seatsAvailable"];
@@ -30,8 +31,11 @@ function parseEventPayload(payload, { partial = false } = {}) {
 
   for (const field of ["name", "venue"]) {
     if (data[field] !== undefined) {
-      if (typeof data[field] !== "string" || data[field].trim().length < 2) {
-        errors.push(`${field} must contain at least 2 characters.`);
+      const maxLength = field === "name" ? 120 : 160;
+      if (typeof data[field] !== "string" ||
+          data[field].trim().length < 2 ||
+          data[field].trim().length > maxLength) {
+        errors.push(`${field} must contain between 2 and ${maxLength} characters.`);
       } else {
         data[field] = data[field].trim();
       }
@@ -107,7 +111,12 @@ async function searchEvents(req, res, next) {
         return res.status(400).json({ success: false, message: "Search text must be 100 characters or fewer." });
       }
       const pattern = new RegExp(escapeRegex(q.trim()), "i");
-      query.$or = [{ name: pattern }, { venue: pattern }, { category: pattern }];
+      query.$or = [
+        { name: pattern },
+        { venue: pattern },
+        { category: pattern },
+        { eventCode: pattern },
+      ];
     }
 
     if (category) {
@@ -219,8 +228,19 @@ async function updateEvent(req, res, next) {
 
 async function deleteEvent(req, res, next) {
   try {
-    const event = await Event.findByIdAndDelete(req.params.id);
+    const event = await Event.findById(req.params.id);
     if (!event) return res.status(404).json({ success: false, message: "Event not found." });
+
+    const existingBooking = await Booking.findOne({ event: event._id });
+    if (existingBooking) {
+      return res.status(409).json({
+        success: false,
+        message: "An event with existing bookings cannot be deleted.",
+      });
+    }
+
+    const deletedEvent = await Event.findByIdAndDelete(req.params.id);
+    if (!deletedEvent) return res.status(404).json({ success: false, message: "Event not found." });
     return res.status(200).json({ success: true, message: "Event deleted successfully." });
   } catch (error) {
     return next(error);

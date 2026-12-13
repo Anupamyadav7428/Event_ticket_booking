@@ -8,11 +8,13 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
   const [user, setUser] = useState(null);
   const [isInitializing, setIsInitializing] = useState(Boolean(localStorage.getItem(TOKEN_KEY)));
+  const [initializationError, setInitializationError] = useState("");
 
   const clearSession = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     setToken("");
     setUser(null);
+    setInitializationError("");
   }, []);
 
   const refreshUser = useCallback(async () => {
@@ -36,9 +38,18 @@ export function AuthProvider({ children }) {
       setIsInitializing(true);
       try {
         const response = await apiRequest("/auth/me", { token });
-        if (active) setUser(response.user);
-      } catch {
-        if (active) clearSession();
+        if (active) {
+          setUser(response.user);
+          setInitializationError("");
+        }
+      } catch (error) {
+        if (active) {
+          if (error.status === 401) {
+            clearSession();
+          } else {
+            setInitializationError(error.message);
+          }
+        }
       } finally {
         if (active) setIsInitializing(false);
       }
@@ -56,6 +67,7 @@ export function AuthProvider({ children }) {
     localStorage.setItem(TOKEN_KEY, response.token);
     setToken(response.token);
     setUser(response.user);
+    setInitializationError("");
     return response;
   }, []);
 
@@ -64,9 +76,9 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => clearSession(), [clearSession]);
 
   const value = useMemo(() => ({
-    token, user, isAuthenticated: Boolean(user), isInitializing,
+    token, user, isAuthenticated: Boolean(user), isInitializing, initializationError,
     login, register, logout, refreshUser,
-  }), [token, user, isInitializing, login, register, logout, refreshUser]);
+  }), [token, user, isInitializing, initializationError, login, register, logout, refreshUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

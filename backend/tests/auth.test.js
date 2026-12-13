@@ -61,6 +61,35 @@ describe("Authentication API", () => {
       expect(User.findOne).not.toHaveBeenCalled();
     });
 
+    test("rejects email addresses longer than the model limit", async () => {
+      const response = await request(app).post("/api/auth/register").send({
+        name: "Taylor User",
+        email: `${"a".repeat(249)}@x.com`,
+        password: "StrongPass123!",
+      });
+
+      expect(response.status).toBe(400);
+      expect(User.findOne).not.toHaveBeenCalled();
+    });
+
+    test("rejects passwords that exceed bcrypt's UTF-8 byte limit", async () => {
+      const response = await request(app).post("/api/auth/register").send({
+        name: "Taylor User",
+        email: "taylor@example.com",
+        password: "🙂".repeat(19),
+      });
+
+      expect(response.status).toBe(400);
+      expect(User.findOne).not.toHaveBeenCalled();
+    });
+
+    test("rejects a request with no body", async () => {
+      const response = await request(app).post("/api/auth/register");
+
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+    });
+
     test("rejects an email that is already registered", async () => {
       User.findOne.mockResolvedValue({ _id: "existing-user" });
 
@@ -129,6 +158,23 @@ describe("Authentication API", () => {
       expect(response.status).toBe(401);
       expect(response.body.message).toBe("Invalid email or password.");
     });
+
+    test("rejects a request with no body", async () => {
+      const response = await request(app).post("/api/auth/login");
+
+      expect(response.status).toBe(400);
+      expect(response.body.success).toBe(false);
+    });
+
+    test("rejects passwords that exceed bcrypt's UTF-8 byte limit", async () => {
+      const response = await request(app).post("/api/auth/login").send({
+        email: "taylor@example.com",
+        password: "🙂".repeat(19),
+      });
+
+      expect(response.status).toBe(400);
+      expect(User.findOne).not.toHaveBeenCalled();
+    });
   });
 
   describe("Protected identity endpoint", () => {
@@ -169,6 +215,36 @@ describe("Authentication API", () => {
         .set("Authorization", "Bearer invalid-token");
 
       expect(response.status).toBe(401);
+    });
+
+    test("rejects an expired bearer token", async () => {
+      const token = jwt.sign(
+        {},
+        process.env.JWT_SECRET,
+        { subject: "user-123", expiresIn: -1 }
+      );
+
+      const response = await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(response.status).toBe(401);
+    });
+
+    test("passes database errors to the server error handler", async () => {
+      const token = jwt.sign(
+        {},
+        process.env.JWT_SECRET,
+        { subject: "user-123", expiresIn: "1d" }
+      );
+      User.findById.mockRejectedValue(new Error("database unavailable"));
+
+      const response = await request(app)
+        .get("/api/auth/me")
+        .set("Authorization", `Bearer ${token}`);
+
+      expect(response.status).toBe(500);
+      expect(response.body.message).toBe("database unavailable");
     });
   });
 });
