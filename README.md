@@ -116,6 +116,62 @@ The ticket and seat counts must be positive whole numbers. Booking uses a condit
 - `CLIENT_URL`: allowed frontend origin.
 - `PORT`: API port (defaults to `5000`).
 
+
+## Frontend setup
+
+### Requirements
+- Node.js 20 or later
+- npm
+- The backend API and MongoDB running (see Backend setup)
+
+### Run the React application
+
+1. Open a second terminal in the frontend directory:
+
+   ```bash
+   cd frontend
+   ```
+
+2. Install frontend dependencies:
+
+   ```bash
+   npm install
+   ```
+
+3. Create the frontend environment file:
+
+   - macOS/Linux: `cp .env.example .env`
+   - Windows PowerShell: `Copy-Item .env.example .env`
+
+4. Set `VITE_API_URL=http://localhost:5000/api` (or your deployed backend API URL).
+
+5. Start Vite:
+
+   ```bash
+   npm run dev
+   ```
+
+Open the local URL printed by Vite (normally `http://localhost:5173`).
+
+### Frontend scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the Vite development server |
+| `npm run build` | Create a production build in `dist/` |
+| `npm run preview` | Preview the production build |
+| `npm test` | Run frontend unit tests |
+| `npm run test:coverage` | Run frontend tests with coverage |
+
+### Frontend functionality
+
+- Register and sign in with JWT authentication.
+- Browse upcoming events and search by event name, venue, or event code.
+- Filter events by category and maximum ticket price.
+- Choose ticket quantities; booking controls are disabled for sold-out or started events.
+- Review personal bookings and cancel eligible confirmed bookings.
+- Admin users can create, edit, and delete events, and add seats to existing events.
+
 ## My AI Usage
 
 - **Tool used:** ChatGPT.
