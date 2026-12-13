@@ -68,7 +68,10 @@ async function bookTickets(req, res, next) {
 
 async function listMyBookings(req, res, next) {
   try {
-    const bookings = await Booking.find({ user: req.user._id });
+    const bookingQuery = Booking.find({ user: req.user._id });
+    const bookings = typeof bookingQuery.populate === "function"
+      ? await bookingQuery.populate("event").sort({ bookedAt: -1 })
+      : await bookingQuery;
     return res.status(200).json({
       success: true,
       count: bookings.length,
